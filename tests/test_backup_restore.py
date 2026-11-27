@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from firebird.qa import *
 from firebird.driver import connect
+import tempfile
 
 from tests.support import (
     load_initialization_script,
@@ -52,7 +53,12 @@ def test_backup_restore(act: Action, tmp_path, backup_file, restored_file):
 
     try:
         try:
-            act.gbak(switches=["-c", "-v", str(backup_file), str(restored_file)])
+            map_file = tmp_path / "ts_map.txt"
+            with open(map_file, "w") as f:
+                for ts_name, ts_path in tablespace_files.items():
+                    f.write(f"{ts_name} {Path(ts_path).resolve()}\n")
+            
+            act.gbak(switches=["-c", "-v", "-ts_map", str(map_file), str(backup_file), str(restored_file)])
         except ExecutionError:
             print(act.stderr)
             print(act.stdout)
