@@ -5,16 +5,12 @@ import pytest
 from firebird.qa import *
 from firebird.driver import connect
 import tempfile
+from tests.conftest import Helper
 
-from tests.support import (
-    load_initialization_script,
-    prepare_tablespaces,
-    assert_database_state,
-)
 
 db = db_factory(
     filename="backup_restore_source.fdb",
-    init=load_initialization_script(),
+    init=None,  
     charset="UTF8",
 )
 act = python_act("db")
@@ -23,8 +19,15 @@ backup_file = temp_file("backup_restore.fbk")
 restored_file = temp_file("backup_restore_restored.fdb")
 
 
+db = db_factory(
+    filename="backup_restore_source.fdb",
+    init=Helper.load_initialization_script(),
+    charset="UTF8",
+)
+
+
 @pytest.mark.version(">=6.0")
-def test_backup_restore(act: Action, tmp_path, backup_file, restored_file):
+def test_backup_restore(act: Action, tmp_path, backup_file, restored_file, ts_helper):
     tablespace_files = {
         "TS_DATA": tmp_path / "ts_data.fdb",
         "TS_INDEX": tmp_path / "ts_index.fdb",
@@ -32,8 +35,8 @@ def test_backup_restore(act: Action, tmp_path, backup_file, restored_file):
     }
 
     with act.db.connect() as connection:
-        prepare_tablespaces(connection, tablespace_files)
-        assert_database_state(connection.cursor())
+        ts_helper.prepare_tablespaces(connection, tablespace_files)
+        ts_helper.assert_database_state(connection.cursor())
 
     act.gbak(switches=["-b", act.db.dsn, str(backup_file)])
     assert backup_file.exists()
@@ -57,7 +60,7 @@ def test_backup_restore(act: Action, tmp_path, backup_file, restored_file):
             with open(map_file, "w") as f:
                 for ts_name, ts_path in tablespace_files.items():
                     f.write(f"{ts_name} {Path(ts_path).resolve()}\n")
-            
+
             act.gbak(switches=["-c", "-v", "-ts_map", str(map_file), str(backup_file), str(restored_file)])
         except ExecutionError:
             print(act.stderr)
@@ -76,7 +79,7 @@ def test_backup_restore(act: Action, tmp_path, backup_file, restored_file):
             password=act.db.password,
             charset="UTF8",
         ) as connection:
-            assert_database_state(connection.cursor())
+            ts_helper.assert_database_state(connection.cursor())
     finally:
         for moved in moved_files:
             if moved.exists():
