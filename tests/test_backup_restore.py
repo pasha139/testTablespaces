@@ -1,29 +1,23 @@
 # coding: utf-8
 
 from pathlib import Path
+
 import pytest
 from firebird.qa import *
 from firebird.driver import connect
-import tempfile
-from tests.conftest import Helper
+
+from tests.support import load_initialization_script
 
 
 db = db_factory(
     filename="backup_restore_source.fdb",
-    init=None,  
+    init=load_initialization_script(),
     charset="UTF8",
 )
 act = python_act("db")
 
 backup_file = temp_file("backup_restore.fbk")
 restored_file = temp_file("backup_restore_restored.fdb")
-
-
-db = db_factory(
-    filename="backup_restore_source.fdb",
-    init=Helper.load_initialization_script(),
-    charset="UTF8",
-)
 
 
 @pytest.mark.version(">=6.0")
